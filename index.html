@@ -304,7 +304,13 @@ function createRoom() {
   roomCode = generateRoomCode();
   isHost = true;
 
-  peer = new Peer('bunker-' + roomCode, { debug: 1 });
+  peer = new Peer('bunker-' + roomCode, {
+    host: 'xfenix.ru',
+    port: 443,
+    secure: true,
+    path: '/',
+    debug: 1
+  });
 
   peer.on('open', (id) => {
     onlinePlayers = [{ id: 'host', name: myName }];
@@ -338,7 +344,14 @@ function joinRoom() {
   if (code.length !== 4) { alert('Введите код из 4 символов'); return; }
   myName = document.getElementById('onlineName').value.trim() || 'Игрок';
 
-  peer = new Peer({ debug: 1 });
+  peer = new Peer({
+    host: 'xfenix.ru',
+    port: 443,
+    secure: true,
+    path: '/',
+    debug: 1
+  });
+
   peer.on('open', () => {
     conn = peer.connect('bunker-' + code);
     conn.on('open', () => {
