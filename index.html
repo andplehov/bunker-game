@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Бункер</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #0a0a0a;
+  color: #d4d4d4;
+  overflow: hidden;
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 12px;
+  background: radial-gradient(circle at 50% 0%, #1a1a1a 0%, #0a0a0a 70%);
+}
+h1, h2 { color: #ff5722; text-transform: uppercase; letter-spacing: 2px; }
+h1 { font-size: 22px; text-align: center; margin-bottom: 8px; }
+h2 { font-size: 18px; margin-bottom: 12px; }
+.screen { display: none; flex: 1; min-height: 0; flex-direction: column; }
+.screen.active { display: flex; animation: fadeIn 0.35s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.btn {
+  padding: 14px; border-radius: 6px; border: 1px solid #333;
+  background: #1a1a1a; color: #d4d4d4; font-size: 15px; font-weight: 700;
+  cursor: pointer; margin: 4px 0; transition: all 0.15s;
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.btn:active { transform: scale(0.97); }
+.btn.primary { background: #ff5722; color: #000; border-color: #ff5722; }
+.btn.danger { background: #b71c1c; color: #fff; border-color: #b71c1c; }
+.btn.small { padding: 8px 12px; font-size: 13px; }
+.input {
+  width: 100%; padding: 14px; border-radius: 6px; border: 1px solid #333;
+  background: #111; color: #d4d4d4; font-size: 16px; margin: 6px 0;
+}
+.label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-top: 8px; }
+.card {
+  background: #161616; border: 1px solid #2a2a2a; border-radius: 8px;
+  padding: 12px; margin: 6px 0;
+  animation: cardIn 0.4s ease;
+}
+@keyframes cardIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+.card .trait { font-size: 12px; color: #888; text-transform: uppercase; margin-bottom: 2px; }
+.card .value { font-size: 16px; color: #e0e0e0; font-weight: 600; }
+.catastrophe {
+  background: linear-gradient(135deg, #2a0a0a 0%, #1a1a1a 100%);
+  border: 1px solid #ff5722; border-radius: 8px; padding: 16px; margin: 12px 0;
+  text-align: center;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 rgba(255,87,34,0.4); } 50% { box-shadow: 0 0 20px rgba(255,87,34,0.6); } }
+.catastrophe .title { color: #ff5722; font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; }
+.catastrophe .desc { color: #aaa; font-size: 14px; margin-top: 8px; }
+.player-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.player-tab {
+  padding: 8px 12px; border-radius: 6px; background: #1a1a1a; border: 1px solid #333;
+  color: #888; font-size: 13px; font-weight: 700; cursor: pointer;
+  transition: all 0.15s;
+}
+.player-tab.active { background: #ff5722; color: #000; border-color: #ff5722; }
+.player-tab.dead { opacity: 0.4; text-decoration: line-through; }
+.vote-row { display: flex; align-items: center; justify-content: space-between; padding: 8px; border-bottom: 1px solid #2a2a2a; animation: fadeIn 0.3s ease; }
+.vote-row .name { flex: 1; font-weight: 600; }
+.vote-row .votes { font-size: 14px; color: #ff5722; font-weight: 700; margin: 0 8px; min-width: 24px; text-align: center; }
+.vote-row .votes.pop { animation: pop 0.2s ease; }
+@keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.4); } 100% { transform: scale(1); } }
+.footer { display: flex; gap: 8px; padding-top: 8px; }
+.footer .btn { flex: 1; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.center { text-align: center; }
+.big { font-size: 40px; font-weight: 900; color: #ff5722; text-align: center; margin: 12px 0; }
+.small { font-size: 12px; color: #888; }
+.shake { animation: shake 0.4s ease; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.room-code { font-size: 28px; font-weight: 900; letter-spacing: 6px; color: #ff5722; text-align: center; margin: 12px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="screen active" id="screenSetup">
+    <h1>☢ БУНКЕР</h1>
+    <div class="scroll">
+      <div class="label">Режим игры</div>
+      <button class="btn" id="modeOffline">Оффлайн (один телефон)</button>
+      <button class="btn" id="modeOnline">Онлайн (по коду)</button>
+      <div class="small" id="modeLabel">Выбран режим: Оффлайн</div>
+
+      <div class="label">Условия игры</div>
+      <button class="btn" id="modeCondition">С условиями</button>
+      <button class="btn" id="modeNoCondition">Без условий</button>
+      <div class="small" id="conditionLabel">Выбрано: С условиями</div>
+
+      <div id="offlineSetup">
+        <div class="label">Количество игроков (4–10)</div>
+        <input class="input" type="number" id="playersCount" min="4" max="10" value="6">
+        <div class="label">Имена игроков (через запятую)</div>
+        <input class="input" type="text" id="playerNames" placeholder="Игрок 1, Игрок 2, ...">
+      </div>
+
+      <div id="onlineSetup" style="display:none;">
+        <div class="label">Твоё имя</div>
+        <input class="input" type="text" id="onlineName" placeholder="Андрей">
+        <button class="btn primary" id="createRoomBtn">Создать комнату</button>
+        <div class="label">Или подключиться по коду</div>
+        <input class="input" type="text" id="joinCode" placeholder="ABCD" maxlength="4" style="text-transform:uppercase;">
+        <button class="btn" id="joinRoomBtn">Подключиться</button>
+      </div>
+    </div>
+    <div class="footer">
+      <button class="btn primary" id="startBtn">Начать игру</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screenLobby">
+    <h2>Лобби</h2>
+    <div class="scroll">
+      <div class="center">
+        <div class="small">Код комнаты:</div>
+        <div class="room-code" id="roomCodeDisplay">----</div>
+        <div class="small">Скинь этот код друзьям. Они вводят его в поле «Подключиться».</div>
+      </div>
+      <div class="label">Игроки в комнате:</div>
+      <div id="lobbyPlayers"></div>
+    </div>
+    <div class="footer">
+      <button class="btn primary" id="lobbyStartBtn">Начать игру</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screenCatastrophe">
+    <h2>Катастрофа</h2>
+    <div class="scroll">
+      <div class="catastrophe">
+        <div class="title" id="catTitle"></div>
+        <div class="desc" id="catDesc"></div>
+      </div>
+      <div class="small center">Все игроки видят катастрофу. Теперь раздайте карточки.</div>
+    </div>
+    <div class="footer">
+      <button class="btn primary" id="toCardsBtn">Раздать карточки</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screenCards">
+    <h2>Карточки игроков</h2>
+    <div class="player-tabs" id="playerTabs"></div>
+    <div class="scroll" id="cardContent"></div>
+    <div class="footer">
+      <button class="btn" id="toVoteBtn">К голосованию</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screenVote">
+    <h2>Голосование</h2>
+    <div class="small center" id="voteInfo"></div>
+    <div class="scroll" id="voteList"></div>
+    <div class="footer">
+      <button class="btn" id="resetVoteBtn">Сброс</button>
+      <button class="btn primary" id="finishVoteBtn">Итоги</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screenResults">
+    <h2>Итоги</h2>
+    <div class="scroll" id="resultsContent"></div>
+    <div class="footer">
+      <button class="btn" id="nextRoundBtn">Ещё раунд</button>
+      <button class="btn primary" id="restartBtn">Новая игра</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const CATASTROPHES = [
+  { title: 'Ядерная зима', desc: 'После обмена ударами прошло 2 года. Радиация спадает, но на поверхности всё ещё опасно. В бункере есть место для 3 человек.' },
+  { title: 'Зомби-апокалипсис', desc: 'Вирус превратил 90% населения в зомби. Бункер герметичен, запасов хватит на год. Нужно выбрать, кто войдёт.' },
+  { title: 'Всемирный потоп', desc: 'Уровень океана поднялся на 200 метров. Остались только вершины гор. Бункер — единственное убежище.' },
+  { title: 'Падение астероида', desc: 'Астероид диаметром 10 км упал в Атлантику. Пылевое облако накроет планету на 5 лет. Бункер — последний шанс.' },
+  { title: 'Пандемия', desc: 'Новый вирус с летальностью 80%. Вакцины нет. Бункер изолирован, но места ограничены.' },
+  { title: 'Солнечная вспышка', desc: 'Мощная вспышка на Солнце выжгла электронику и нарушила атмосферу. На поверхности смертельно опасно днём.' }
+];
+
+const PROFESSIONS = ['Врач', 'Инженер', 'Учитель', 'Повар', 'Полицейский', 'Военный', 'Фермер', 'Программист', 'Электрик', 'Сантехник', 'Психолог', 'Биолог', 'Химик', 'Механик', 'Пилот', 'Пожарный', 'Строитель', 'Ветеринар', 'Агроном', 'Охотник', 'Рыбак', 'Бармен', 'Актёр', 'Музыкант', 'Художник', 'Писатель', 'Журналист', 'Юрист', 'Экономист', 'Бухгалтер', 'Менеджер', 'Продавец', 'Водитель', 'Курьер', 'Официант', 'Парикмахер', 'Массажист', 'Тренер', 'Блогер', 'Студент', 'Безработный', 'Пенсионер', 'Домохозяйка', 'Священник', 'Политик', 'Учёный', 'Археолог', 'Геолог', 'Метеоролог', 'Астроном'];
+
+const HEALTH = ['Абсолютно здоров', 'Легкая простуда', 'Аллергия', 'Астма', 'Диабет', 'Гипертония', 'Плохое зрение', 'Сломанная рука', 'Сломанная нога', 'Хроническая усталость', 'Бессонница', 'Мигрени', 'Проблемы с сердцем', 'Проблемы с желудком', 'Проблемы с психикой', 'Иммунодефицит', 'Онкология в ремиссии', 'Инвалидность (лёгкая)', 'Инвалидность (тяжёлая)', 'Беременность', 'Старость', 'Ожирение', 'Анорексия', 'Зависимость от лекарств', 'Алкоголизм', 'Курение', 'Наркомания', 'ВИЧ', 'Гепатит', 'Туберкулёз', 'Идеальное здоровье', 'Крепкий иммунитет', 'Быстрая регенерация', 'Хорошая физическая форма', 'Слабая физическая форма'];
+
+const BAGGAGE = ['Набор инструментов', 'Аптечка', 'Оружие', 'Запас еды', 'Вода', 'Семена', 'Книги', 'Ноутбук', 'Рация', 'Карта', 'Компас', 'Генератор', 'Солнечная панель', 'Фильтр для воды', 'Палатка', 'Спальник', 'Одежда', 'Обувь', 'Мыло', 'Антисептик', 'Спички', 'Зажигалка', 'Фонарик', 'Батарейки', 'Верёвка', 'Нож', 'Топор', 'Лопата', 'Удочка', 'Сеть', 'Скотч', 'Клей', 'Проволока', 'Пластик', 'Металл', 'Древесина', 'Кирпичи', 'Цемент', 'Стекло', 'Резина', 'Ткань', 'Кожа', 'Бумага', 'Ручки', 'Краски', 'Гитара', 'Скрипка', 'Флейта', 'Барабан', 'Настольные игры', 'Карты', 'Шахматы', 'Кости', 'Домино', 'Пазлы', 'Конструктор', 'Куклы', 'Мячи', 'Спортинвентарь', 'Велосипед', 'Самокат', 'Ролики', 'Лыжи', 'Коньки', 'Подушка', 'Одеяло', 'Полотенце', 'Зубная щётка', 'Паста', 'Шампунь', 'Бритва', 'Зеркало', 'Расчёска', 'Ножницы', 'Иголка', 'Нитки', 'Пуговицы', 'Молнии', 'Кнопки', 'Крючки', 'Булавки', 'Резинки'];
+
+const HOBBIES = ['Рыбалка', 'Охота', 'Готовка', 'Садоводство', 'Чтение', 'Рисование', 'Музыка', 'Спорт', 'Йога', 'Медитация', 'Рукоделие', 'Вязание', 'Шитьё', 'Резьба по дереву', 'Кузнечное дело', 'Гончарное дело', 'Плетение', 'Оригами', 'Фотография', 'Видеосъёмка', 'Программирование', 'Робототехника', 'Астрономия', 'Геология', 'Ботаника', 'Зоология', 'Медицина', 'Психология', 'Философия', 'История', 'География', 'Математика', 'Физика', 'Химия', 'Биология', 'Литература', 'Поэзия', 'Театр', 'Кино', 'Танцы', 'Пение', 'Караоке', 'Настольные игры', 'Видеоигры', 'Шахматы', 'Карты', 'Коллекционирование', 'Моделирование', 'Стрельба', 'Плавание', 'Бег', 'Велоспорт', 'Туризм', 'Альпинизм', 'Спелеология', 'Дайвинг', 'Сёрфинг', 'Сноуборд', 'Лыжи', 'Коньки', 'Ролики', 'Скейтборд', 'Паркур', 'Единоборства', 'Бокс', 'Борьба', 'Фехтование', 'Стрельба из лука', 'Метание ножей', 'Жонглирование', 'Фокусы', 'Актёрское мастерство', 'Ораторское искусство', 'Каллиграфия', 'Скрапбукинг', 'Квиллинг', 'Бисероплетение', 'Макраме', 'Мыловарение', 'Свечеварение', 'Парфюмерия', 'Кулинария', 'Кондитерское дело', 'Виноделие', 'Пивоварение', 'Сыроварение', 'Хлебопечение', 'Копчение', 'Маринование', 'Консервирование', 'Сушка', 'Вяление', 'Соление', 'Ферментация', 'Дистилляция', 'Фильтрация', 'Очистка', 'Ремонт', 'Строительство', 'Дизайн', 'Архитектура', 'Ландшафтный дизайн', 'Флористика', 'Икебана', 'Бонсай', 'Аквариумистика', 'Террариумистика', 'Пчеловодство', 'Животноводство', 'Птицеводство', 'Рыбоводство', 'Растениеводство', 'Грибоводство', 'Виноградарство', 'Садоводство', 'Огородничество', 'Цветоводство', 'Лесоводство', 'Собирательство', 'Грибничество', 'Ягодничество', 'Травничество', 'Звероводство', 'Коневодство', 'Собаководство', 'Кошатничество', 'Попугаеводство', 'Голубеводство', 'Грызуноводство', 'Рептилиеводство', 'Амфибиеводство', 'Насекомоводство', 'Арахноводство', 'Моллюсководство', 'Ракообразноводство', 'Иглокожиеводство', 'Червеводство', 'Микробиология', 'Генетика', 'Селекция', 'Биотехнология', 'Фармацевтика', 'Хирургия', 'Терапия', 'Педиатрия', 'Стоматология', 'Офтальмология', 'Неврология', 'Кардиология', 'Онкология', 'Иммунология', 'Эпидемиология', 'Вирусология', 'Бактериология', 'Паразитология', 'Токсикология', 'Фармакология', 'Анатомия', 'Физиология', 'Биохимия', 'Биофизика', 'Гистология', 'Эмбриология', 'Патофизиология', 'Патологоанатомия', 'Судебная медицина', 'Ветеринария', 'Зоотехния', 'Агрономия', 'Почвоведение', 'Агрохимия', 'Защита растений', 'Энтомология', 'Фитопатология', 'Лесоведение', 'Дендрология', 'Ботаника', 'Зоология', 'Экология', 'Геоботаника', 'Биогеоценология', 'Ландшафтоведение', 'Картография', 'Геодезия', 'Геоморфология', 'Климатология', 'Метеорология', 'Гидрология', 'Океанология', 'Лимнология', 'Гляциология', 'Спелеология', 'Вулканология', 'Сейсмология', 'Геофизика', 'Геохимия', 'Минералогия', 'Петрография', 'Кристаллография', 'Палеонтология', 'Стратиграфия', 'Тектоника', 'Геммология', 'Металлургия', 'Материаловедение', 'Механика', 'Электротехника', 'Радиотехника', 'Связь', 'Информатика', 'Кибернетика', 'Робототехника', 'Автоматика', 'Телемеханика', 'Электроника', 'Нанотехнологии', 'Бионика', 'Эргономика', 'Гидротехника', 'Механизация', 'Энергетика', 'Теплотехника', 'Холодильная техника', 'Вентиляция', 'Кондиционирование', 'Водоснабжение', 'Канализация', 'Газоснабжение', 'Электроснабжение', 'Освещение', 'Автоматизация', 'Управление', 'Логистика', 'Транспорт', 'Судоходство', 'Авиация', 'Космонавтика', 'Ракетостроение', 'Авиамоделизм', 'Судомоделизм', 'Автомоделизм', 'Железнодорожное моделирование', 'Радиоуправляемые модели', 'Дроны', 'Квадрокоптеры', 'Планеры', 'Парапланеризм', 'Парашютизм', 'Дельтопланеризм', 'Воздухоплавание', 'Дирижабли', 'Аэростаты', 'Планеризм', 'Пилотирование', 'Навигация', 'Штурманское дело', 'Радионавигация', 'Астронавигация', 'Топография', 'Ориентирование', 'Скалолазание', 'Ледолазание', 'Спелеотуризм', 'Водный туризм', 'Велотуризм', 'Мототуризм', 'Автотуризм', 'Пеший туризм', 'Лыжный туризм', 'Горный туризм', 'Конный туризм', 'Экотуризм', 'Этнотуризм', 'Гастротуризм', 'Агротуризм', 'Сельский туризм', 'Кемпинг', 'Глэмпинг', 'Бэкпэкинг', 'Бушкрафт', 'Выживание', 'Первая помощь', 'Спасательство', 'Пожарное дело', 'Водолазное дело', 'Альпинистская подготовка', 'Фридайвинг', 'Снорклинг', 'Виндсёрфинг', 'Кайтсёрфинг', 'Вейкбординг', 'Водные лыжи', 'Рафтинг', 'Каякинг', 'Каноэ', 'Байдарки', 'Гребля', 'Парусный спорт', 'Яхтинг', 'Буерный спорт', 'Зимний виндсёрфинг', 'Сноукайтинг', 'Ледовый яхтинг', 'Конькобежный спорт', 'Фигурное катание', 'Хоккей', 'Кёрлинг', 'Бобслей', 'Скелетон', 'Санный спорт', 'Горнолыжный спорт', 'Сноуборд', 'Фристайл', 'Прыжки с трамплина', 'Лыжные гонки', 'Биатлон', 'Лыжное двоеборье', 'Ски-альпинизм', 'Ски-тур', 'Фрирайд', 'Хели-ски', 'Сноушинг', 'Снегоступинг', 'Зимний кемпинг', 'Зимняя рыбалка', 'Подлёдная рыбалка', 'Зимнее выживание', 'Строительство иглу', 'Зимние виды спорта', 'Летние виды спорта', 'Олимпийские виды', 'Экстремальные виды', 'Городские виды', 'Уличные виды', 'Дворовые игры', 'Народные игры', 'Настольные игры', 'Карточные игры', 'Азартные игры', 'Логические игры', 'Головоломки', 'Кроссворды', 'Сканворды', 'Судоку', 'Ребусы', 'Шарады', 'Викторины', 'Квизы', 'Квесты', 'Ролевые игры', 'Стратегии', 'Экономические игры', 'Деловые игры', 'Психологические игры', 'Тренинги', 'Тимбилдинг', 'Командные игры', 'Подвижные игры', 'Спортивные игры', 'Интеллектуальные игры', 'Творческие игры', 'Музыкальные игры', 'Театральные игры', 'Импровизация', 'Стендап', 'КВН', 'Капустники', 'Скетчи', 'Пантомима', 'Клоунада', 'Цирк', 'Акробатика', 'Гимнастика', 'Жонглирование', 'Эквилибристика', 'Фокусы', 'Иллюзионизм', 'Манипуляции', 'Ментализм', 'Гипноз', 'Фокусы с картами', 'Фокусы с монетами', 'Фокусы с верёвками', 'Фокусы с кольцами', 'Фокусы с шариками', 'Фокусы с платками', 'Фокусы с коробками', 'Фокусы с цветами', 'Фокусы с животными', 'Дрессировка', 'Кинология', 'Фелинология', 'Иппология', 'Орнитология', 'Герпетология', 'Энтомология', 'Арахнология', 'Ихтиология', 'Малакология', 'Карцинология', 'Микология', 'Бриология', 'Альгология', 'Линеология', 'Дендрология', 'Помология', 'Олерокультура', 'Витикультура', 'Цитрусоводство', 'Бахчеводство', 'Овощеводство', 'Картофелеводство', 'Корнеплодоводство', 'Луководство', 'Капустоводство', 'Томатоводство', 'Огурцеводство', 'Бобоводство', 'Зерноводство', 'Масличные культуры', 'Эфиромасличные культуры', 'Пряные культуры', 'Лекарственные растения', 'Технические культуры', 'Кормовые культуры', 'Силосные культуры', 'Сахарная свёкла', 'Подсолнечник', 'Кукуруза', 'Пшеница', 'Рожь', 'Ячмень', 'Овёс', 'Просо', 'Рис', 'Гречиха', 'Сорго', 'Чумиза', 'Пайза', 'Могар', 'Вика', 'Люцерна', 'Клевер', 'Донник', 'Эспарцет', 'Тимофеевка', 'Овсяница', 'Ежа', 'Райграс', 'Кострец', 'Житняк', 'Волоснец', 'Пырей', 'Мятлик', 'Полевица', 'Бекмания', 'Тростник', 'Рогоз', 'Камыш', 'Осока', 'Ситник', 'Хвощ', 'Папоротник', 'Мох', 'Лишайник', 'Водоросли', 'Грибы', 'Бактерии', 'Вирусы', 'Простейшие', 'Черви', 'Моллюски', 'Ракообразные', 'Паукообразные', 'Насекомые', 'Рыбы', 'Земноводные', 'Пресмыкающиеся', 'Птицы', 'Млекопитающие', 'Человек', 'Приматы', 'Хищные', 'Травоядные', 'Всеядные', 'Паразиты', 'Симбионты', 'Мутуалисты', 'Комменсалы', 'Аменсалисты', 'Конкуренты', 'Хищники', 'Жертвы', 'Падальщики', 'Редуценты', 'Продуценты', 'Консументы', 'Детритофаги', 'Фитофаги', 'Зоофаги', 'Бактериофаги', 'Вирофаги', 'Плазмофаги', 'Микофаги', 'Дендрофаги', 'Ксилофаги', 'Карпофаги', 'Спермофаги', 'Фругофаги', 'Нектарофаги', 'Палинофаги', 'Филлофаги', 'Стеммофаги', 'Ризофаги', 'Туберофаги', 'Бульбофаги', 'Корневищефаги', 'Луковицефаги', 'Клубнефаги', 'Семяеды', 'Плодоеды', 'Ягодоеды', 'Орехоеды', 'Желудееды', 'Шишкоеды', 'Почкоеды', 'Цветоеды', 'Листоеды', 'Стеблееды', 'Корнееды', 'Корнеплодоеды', 'Клубнееды', 'Луковицееды', 'Корневищееды'];
+
+const PHOBIAS = ['Клаустрофобия', 'Агорафобия', 'Акрофобия', 'Арахнофобия', 'Офидиофобия', 'Айхмофобия', 'Никтофобия', 'Гематофобия', 'Дентофобия', 'Авиафобия', 'Гидрофобия', 'Пирофобия', 'Ксенофобия', 'Социофобия', 'Мизофобия', 'Трипофобия', 'Эметофобия', 'Танатофобия', 'Кардиофобия', 'Канцерофобия', 'Лиссофобия', 'Аутофобия', 'Бактериофобия', 'Ботанофобия', 'Гелофобия', 'Гимнофобия', 'Гипнофобия', 'Зоофобия', 'Изолофобия', 'Кионофобия', 'Коулрофобия', 'Лаканофобия', 'Микрофобия', 'Монофобия', 'Некрофобия', 'Омброфобия', 'Паразитофобия', 'Педиофобия', 'Радиофобия', 'Сколецифобия', 'Технофобия', 'Токсикофобия', 'Фармакофобия', 'Фобофобия', 'Хромофобия', 'Электрофобия', 'Эротофобия', 'Эскатофобия', 'Аблютофобия', 'Агирофобия', 'Агнософобия', 'Айлурофобия', 'Акарофобия', 'Аклиофобия', 'Акустикофобия', 'Алексияфобия', 'Алгофобия', 'Алкофобия', 'Амаксофобия', 'Аматофобия', 'Амбулофобия', 'Амихофобия', 'Амнезифобия', 'Анемофобия', 'Ангинофобия', 'Антофобия', 'Антропофобия', 'Ануптафобия', 'Апифобия', 'Аракнофобия', 'Арифмофобия', 'Арренофобия', 'Арсонофобия', 'Атаксиофобия', 'Атазагорафобия', 'Ателофобия', 'Атихифобия', 'Атомософобия', 'Аурофобия', 'Афенфосмофобия', 'Ахлуофобия', 'Ациофобия', 'Аэрофобия', 'Аэронаузифобия', 'Баллистофобия', 'Барофобия', 'Батофобия', 'Батмофобия', 'Белонофобия', 'Библиофобия', 'Бленнофобия', 'Бромтозофобия', 'Бронтофобия', 'Буфонофобия', 'Венерофобия', 'Верминофобия', 'Вертофобия', 'Вестифобия', 'Виккафобия', 'Винофобия', 'Вирофобия', 'Витофобия', 'Гамофобия', 'Гаптофобия', 'Гелиофобия', 'Гемофобия', 'Гениофобия', 'Гефирофобия', 'Гинекофобия', 'Гипенгиофобия', 'Гнозофобия', 'Годофобия', 'Гомилофобия', 'Гомицидофобия', 'Гонофобия', 'Графофобия', 'Гуглофобия', 'Дементофобия', 'Демонофобия', 'Дерматофобия', 'Диабетофобия', 'Дикефобия', 'Дисморфофобия', 'Дорофобия', 'Дромофобия', 'Ейсоптрофобия', 'Эйзоптрофобия', 'Элеутерофобия', 'Эмихофобия', 'Энозиофобия', 'Энтомофобия', 'Эозофобия', 'Эргофобия', 'Эфебифобия', 'Эхофобия'];
+
+const CONDITIONS = ['Ты не можешь говорить', 'Ты должен голосовать за себя', 'Ты не можешь голосовать', 'Ты должен убедить всех, что ты врач', 'Ты не можешь смотреть в глаза другим', 'Ты должен всё время улыбаться', 'Ты не можешь сидеть', 'Ты должен говорить шёпотом', 'Ты не можешь использовать руки', 'Ты должен повторять за другим игроком', 'Ты не можешь называть имена', 'Ты должен хвалить всех', 'Ты не можешь соглашаться', 'Ты должен всё отрицать', 'Ты не можешь смеяться', 'Ты должен говорить только правду', 'Ты должен врать', 'Ты не можешь задавать вопросы', 'Ты должен задавать вопросы', 'Ты не можешь отказывать', 'Ты должен всё время есть', 'Ты не можешь пить', 'Ты должен стоять', 'Ты не можешь двигаться', 'Ты должен танцевать', 'Ты не можешь петь', 'Ты должен петь', 'Ты не можешь смотреть на телефон', 'Ты должен смотреть в пол', 'Ты не можешь смотреть вверх', 'Ты должен закрыть глаза', 'Ты не можешь закрывать глаза', 'Ты должен говорить на другом языке', 'Ты не можешь говорить на русском', 'Ты должен говорить стихами', 'Ты не можешь говорить стихами', 'Ты должен говорить загадками', 'Ты не можешь говорить загадками', 'Ты должен говорить шутками', 'Ты не можешь шутить'];
+
+let players = [];
+let currentMode = 'offline';
+let currentCondition = 'condition';
+let currentPlayerIdx = 0;
+let catastrophe = null;
+let votes = {};
+
+let peer = null;
+let conn = null;
+let isHost = false;
+let roomCode = '';
+let myName = '';
+let onlinePlayers = [];
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+let audioCtx = null;
+function playTone(freq, duration, type = 'sine', volume = 0.12) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.value = volume;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.stop(audioCtx.currentTime + duration);
+  } catch(e) {}
+}
+function soundReveal() { playTone(600, 0.08, 'sine', 0.1); }
+function soundVote()   { playTone(800, 0.06, 'triangle', 0.1); }
+function soundDanger() { playTone(150, 0.3, 'sawtooth', 0.15); }
+function soundWin() {
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playTone(f, 0.15, 'sine', 0.12), i * 100));
+}
+
+function generateCard() {
+  return {
+    profession: pick(PROFESSIONS),
+    health: pick(HEALTH),
+    baggage: pick(BAGGAGE),
+    hobby: pick(HOBBIES),
+    phobia: pick(PHOBIAS),
+    condition: currentCondition === 'condition' ? pick(CONDITIONS) : null
+  };
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startOfflineGame() {
+  const count = parseInt(document.getElementById('playersCount').value, 10);
+  if (isNaN(count) || count < 4 || count > 10) {
+    alert('Введите количество игроков от 4 до 10');
+    return;
+  }
+  const namesInput = document.getElementById('playerNames').value.trim();
+  let names = namesInput ? namesInput.split(',').map(s => s.trim()).filter(Boolean) : [];
+  while (names.length < count) names.push('Игрок ' + (names.length + 1));
+  names = names.slice(0, count);
+
+  players = names.map((name, i) => ({
+    id: i,
+    name: name,
+    card: generateCard(),
+    alive: true,
+    revealed: false
+  }));
+
+  catastrophe = pick(CATASTROPHES);
+  showScreen('screenCatastrophe');
+  document.getElementById('catTitle').textContent = catastrophe.title;
+  document.getElementById('catDesc').textContent = catastrophe.desc;
+  soundDanger();
+}
+
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function createRoom() {
+  myName = document.getElementById('onlineName').value.trim() || 'Хост';
+  roomCode = generateRoomCode();
+  isHost = true;
+
+  peer = new Peer('bunker-' + roomCode, { debug: 1 });
+
+  peer.on('open', (id) => {
+    onlinePlayers = [{ id: 'host', name: myName }];
+    showScreen('screenLobby');
+    document.getElementById('roomCodeDisplay').textContent = roomCode;
+    updateLobby();
+  });
+
+  peer.on('connection', (connection) => {
+    conn = connection;
+    conn.on('data', (data) => {
+      if (data.type === 'join') {
+        onlinePlayers.push({ id: conn.peer, name: data.name });
+        updateLobby();
+        conn.send({ type: 'lobby', players: onlinePlayers });
+      }
+    });
+    conn.on('close', () => {
+      onlinePlayers = onlinePlayers.filter(p => p.id !== conn.peer);
+      updateLobby();
+    });
+  });
+
+  peer.on('error', (err) => {
+    alert('Ошибка подключения: ' + err.type);
+  });
+}
+
+function joinRoom() {
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  if (code.length !== 4) { alert('Введите код из 4 символов'); return; }
+  myName = document.getElementById('onlineName').value.trim() || 'Игрок';
+
+  peer = new Peer({ debug: 1 });
+  peer.on('open', () => {
+    conn = peer.connect('bunker-' + code);
+    conn.on('open', () => {
+      conn.send({ type: 'join', name: myName });
+    });
+    conn.on('data', (data) => {
+      if (data.type === 'lobby') {
+        onlinePlayers = data.players;
+        showScreen('screenLobby');
+        document.getElementById('roomCodeDisplay').textContent = code;
+        updateLobby();
+      } else if (data.type === 'gameStart') {
+        catastrophe = data.catastrophe;
+        showScreen('screenCatastrophe');
+        document.getElementById('catTitle').textContent = catastrophe.title;
+        document.getElementById('catDesc').textContent = catastrophe.desc;
+        soundDanger();
+      } else if (data.type === 'cards') {
+        players = data.players;
+        currentPlayerIdx = 0;
+        renderTabs();
+        renderCard();
+        showScreen('screenCards');
+      } else if (data.type === 'vote') {
+        votes = data.votes;
+        showScreen('screenVote');
+        updateVoteList();
+      } else if (data.type === 'results') {
+        showResults(data.eliminated, data.votesCount);
+      }
+    });
+  });
+
+  peer.on('error', (err) => {
+    alert('Не удалось подключиться: ' + err.type);
+  });
+}
+
+function updateLobby() {
+  const el = document.getElementById('lobbyPlayers');
+  el.innerHTML = '';
+  onlinePlayers.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `<div class="value">${p.name}</div>`;
+    el.appendChild(div);
+  });
+}
+
+function showCards() {
+  currentPlayerIdx = 0;
+  renderTabs();
+  renderCard();
+  showScreen('screenCards');
+  if (isHost && conn) {
+    conn.send({ type: 'cards', players: players });
+  }
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('playerTabs');
+  tabs.innerHTML = '';
+  players.forEach((p, idx) => {
+    const tab = document.createElement('div');
+    tab.className = 'player-tab' + (idx === currentPlayerIdx ? ' active' : '') + (p.alive ? '' : ' dead');
+    tab.textContent = p.name;
+    tab.addEventListener('click', () => {
+      currentPlayerIdx = idx;
+      renderTabs();
+      renderCard();
+    });
+    tabs.appendChild(tab);
+  });
+}
+
+function renderCard() {
+  const p = players[currentPlayerIdx];
+  const content = document.getElementById('cardContent');
+  if (!p.revealed) {
+    content.innerHTML = `
+      <div class="center" style="padding: 40px 0;">
+        <div class="big">${p.name}</div>
+        <div class="small">Нажми, чтобы показать карточку</div>
+        <button class="btn primary" id="revealBtn" style="margin-top: 20px;">Показать карточку</button>
+      </div>
+    `;
+    document.getElementById('revealBtn').addEventListener('click', () => {
+      p.revealed = true;
+      soundReveal();
+      renderCard();
+    });
+    return;
+  }
+  let html = `
+    <div class="center" style="margin-bottom: 12px;">
+      <div class="big">${p.name}</div>
+    </div>
+    <div class="card"><div class="trait">Профессия</div><div class="value">${p.card.profession}</div></div>
+    <div class="card"><div class="trait">Здоровье</div><div class="value">${p.card.health}</div></div>
+    <div class="card"><div class="trait">Багаж</div><div class="value">${p.card.baggage}</div></div>
+    <div class="card"><div class="trait">Хобби</div><div class="value">${p.card.hobby}</div></div>
+    <div class="card"><div class="trait">Фобия</div><div class="value">${p.card.phobia}</div></div>
+  `;
+  if (p.card.condition) {
+    html += `<div class="card" style="border-color: #ff5722;"><div class="trait">Специальное условие</div><div class="value" style="color: #ff5722;">${p.card.condition}</div></div>`;
+  }
+  html += `<button class="btn" id="hideBtn" style="margin-top: 12px;">Скрыть карточку</button>`;
+  content.innerHTML = html;
+  document.getElementById('hideBtn').addEventListener('click', () => {
+    p.revealed = false;
+    renderCard();
+  });
+}
+
+function showVote() {
+  showScreen('screenVote');
+  votes = {};
+  players.filter(p => p.alive).forEach(p => votes[p.id] = 0);
+  updateVoteList();
+  if (isHost && conn) {
+    conn.send({ type: 'vote', votes: votes });
+  }
+}
+
+function updateVoteList() {
+  const list = document.getElementById('voteList');
+  list.innerHTML = '';
+  players.filter(p => p.alive).forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'vote-row';
+    row.innerHTML = `
+      <div class="name">${p.name}</div>
+      <button class="btn small" data-id="${p.id}" data-action="minus">−</button>
+      <div class="votes" id="votes-${p.id}">${votes[p.id] || 0}</div>
+      <button class="btn small" data-id="${p.id}" data-action="plus">+</button>
+    `;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = parseInt(btn.dataset.id, 10);
+      const action = btn.dataset.action;
+      if (action === 'plus') votes[id] = (votes[id] || 0) + 1;
+      else votes[id] = Math.max(0, (votes[id] || 0) - 1);
+      const el = document.getElementById('votes-' + id);
+      el.textContent = votes[id];
+      el.classList.remove('pop');
+      void el.offsetWidth;
+      el.classList.add('pop');
+      soundVote();
+      if (isHost && conn) {
+        conn.send({ type: 'vote', votes: votes });
+      }
+    });
+  });
+  const total = Object.values(votes).reduce((a, b) => a + b, 0);
+  document.getElementById('voteInfo').textContent = `Всего голосов: ${total}`;
+}
+
+function finishVote() {
+  const alive = players.filter(p => p.alive);
+  if (alive.length === 0) return;
+  let maxVotes = 0;
+  let candidates = [];
+  alive.forEach(p => {
+    if ((votes[p.id] || 0) > maxVotes) {
+      maxVotes = votes[p.id];
+      candidates = [p];
+    } else if ((votes[p.id] || 0) === maxVotes) {
+      candidates.push(p);
+    }
+  });
+  if (maxVotes === 0) {
+    alert('Никто не набрал голосов.');
+    return;
+  }
+  const eliminated = candidates[Math.floor(Math.random() * candidates.length)];
+  eliminated.alive = false;
+  soundDanger();
+  showResults(eliminated, maxVotes);
+  if (isHost && conn) {
+    conn.send({ type: 'results', eliminated: eliminated, votesCount: maxVotes });
+  }
+}
+
+function showResults(eliminated, votesCount) {
+  showScreen('screenResults');
+  const content = document.getElementById('resultsContent');
+  const alive = players.filter(p => p.alive);
+  let html = `
+    <div class="catastrophe">
+      <div class="title">${catastrophe.title}</div>
+      <div class="desc">${catastrophe.desc}</div>
+    </div>
+    <div class="card" style="border-color: #b71c1c;">
+      <div class="trait">Исключён</div>
+      <div class="value" style="color: #ff5722;">${eliminated.name} (${votesCount} голосов)</div>
+    </div>
+    <div class="label">Остались в игре:</div>
+  `;
+  alive.forEach(p => {
+    html += `<div class="card"><div class="value">${p.name}</div></div>`;
+  });
+  if (alive.length === 1) {
+    html += `<div class="big" style="margin-top: 20px;">🏆 ${alive[0].name} ПОБЕДИЛ!</div>`;
+  }
+  content.innerHTML = html;
+}
+
+document.getElementById('modeOffline').addEventListener('click', () => {
+  currentMode = 'offline';
+  document.getElementById('modeLabel').textContent = 'Выбран режим: Оффлайн';
+  document.getElementById('offlineSetup').style.display = 'block';
+  document.getElementById('onlineSetup').style.display = 'none';
+});
+document.getElementById('modeOnline').addEventListener('click', () => {
+  currentMode = 'online';
+  document.getElementById('modeLabel').textContent = 'Выбран режим: Онлайн';
+  document.getElementById('offlineSetup').style.display = 'none';
+  document.getElementById('onlineSetup').style.display = 'block';
+});
+
+document.getElementById('modeCondition').addEventListener('click', () => {
+  currentCondition = 'condition';
+  document.getElementById('conditionLabel').textContent = 'Выбрано: С условиями';
+});
+document.getElementById('modeNoCondition').addEventListener('click', () => {
+  currentCondition = 'noCondition';
+  document.getElementById('conditionLabel').textContent = 'Выбрано: Без условий';
+});
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  if (currentMode === 'offline') startOfflineGame();
+  else alert('Сначала создай комнату или подключись по коду');
+});
+
+document.getElementById('createRoomBtn').addEventListener('click', createRoom);
+document.getElementById('joinRoomBtn').addEventListener('click', joinRoom);
+
+document.getElementById('lobbyStartBtn').addEventListener('click', () => {
+  if (!isHost) { alert('Только хост может начать игру'); return; }
+  players = onlinePlayers.map((p, i) => ({
+    id: i,
+    name: p.name,
+    card: generateCard(),
+    alive: true,
+    revealed: false
+  }));
+  catastrophe = pick(CATASTROPHES);
+  showScreen('screenCatastrophe');
+  document.getElementById('catTitle').textContent = catastrophe.title;
+  document.getElementById('catDesc').textContent = catastrophe.desc;
+  soundDanger();
+  if (conn) conn.send({ type: 'gameStart', catastrophe: catastrophe });
+});
+
+document.getElementById('toCardsBtn').addEventListener('click', showCards);
+document.getElementById('toVoteBtn').addEventListener('click', showVote);
+document.getElementById('resetVoteBtn').addEventListener('click', () => {
+  votes = {};
+  players.filter(p => p.alive).forEach(p => votes[p.id] = 0);
+  updateVoteList();
+  if (isHost && conn) conn.send({ type: 'vote', votes: votes });
+});
+document.getElementById('finishVoteBtn').addEventListener('click', finishVote);
+document.getElementById('restartBtn').addEventListener('click', () => {
+  showScreen('screenSetup');
+  if (peer) { peer.destroy(); peer = null; }
+  conn = null;
+  isHost = false;
+  onlinePlayers = [];
+});
+document.getElementById('nextRoundBtn').addEventListener('click', showVote);
+
+</script>
+</body>
+</html>
