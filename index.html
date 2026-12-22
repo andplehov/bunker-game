@@ -356,6 +356,59 @@ function joinRoom() {
   if (code.length !== 4) { alert('Введите код из 4 символов'); return; }
   myName = document.getElementById('onlineName').value.trim() || 'Игрок';
 
+  // Показываем статус на экране
+  alert('1. Начинаю подключение к комнате ' + code);
+
+  peer = new Peer({
+    host: 'xfenix.ru',
+    port: 443,
+    secure: true,
+    path: '/',
+    config: ICE_CONFIG,
+    debug: 1
+  });
+
+  peer.on('open', () => {
+    alert('2. Peer открыт, подключаюсь к хосту...');
+    conn = peer.connect('bunker-' + code);
+    conn.on('open', () => {
+      alert('3. Соединение установлено! Отправляю имя...');
+      conn.send({ type: 'join', name: myName });
+    });
+    conn.on('data', (data) => {
+      alert('4. Получены данные от хоста: ' + data.type);
+      if (data.type === 'lobby') {
+        onlinePlayers = data.players;
+        showScreen('screenLobby');
+        document.getElementById('roomCodeDisplay').textContent = code;
+        updateLobby();
+      } else if (data.type === 'gameStart') {
+        catastrophe = data.catastrophe;
+        showScreen('screenCatastrophe');
+        document.getElementById('catTitle').textContent = catastrophe.title;
+        document.getElementById('catDesc').textContent = catastrophe.desc;
+        soundDanger();
+      } else if (data.type === 'cards') {
+        players = data.players;
+        currentPlayerIdx = 0;
+        renderTabs();
+        renderCard();
+        showScreen('screenCards');
+      } else if (data.type === 'vote') {
+        votes = data.votes;
+        showScreen('screenVote');
+        updateVoteList();
+      } else if (data.type === 'results') {
+        showResults(data.eliminated, data.votesCount);
+      }
+    });
+  });
+
+  peer.on('error', (err) => {
+    alert('ОШИБКА: ' + err.type + ' — ' + (err.message || ''));
+  });
+}
+
   peer = new Peer({
     host: 'xfenix.ru',
     port: 443,
