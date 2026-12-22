@@ -299,6 +299,17 @@ function generateRoomCode() {
   return code;
 }
 
+const ICE_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    { urls: 'turn:standard.relay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:standard.relay.metered.ca:80?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:standard.relay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+  ]
+};
+
 function createRoom() {
   myName = document.getElementById('onlineName').value.trim() || 'Хост';
   roomCode = generateRoomCode();
@@ -309,6 +320,7 @@ function createRoom() {
     port: 443,
     secure: true,
     path: '/',
+    config: ICE_CONFIG,
     debug: 1
   });
 
@@ -349,6 +361,7 @@ function joinRoom() {
     port: 443,
     secure: true,
     path: '/',
+    config: ICE_CONFIG,
     debug: 1
   });
 
